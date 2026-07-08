@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>ShipTrack — Shipment Tracking</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+:root{
+  --ink:    #0A0F1A;
+  --ink2:   #111827;
+  --ink3:   #1C2A3A;
+  --wire:   #243347;
+  --dim:    #3D5166;
+  --mute:   #64748B;
+  --soft:   #94A3B8;
+  --ghost:  #CBD5E1;
+  --snow:   #F0F4F8;
+  --white:  #FFFFFF;
+  --cyan:   #22D3EE;
+  --cyan2:  #0EA5E9;
+  --green:  #22C55E;
+  --amber:  #F59E0B;
+  --red:    #EF4444;
+  --purple: #A78BFA;
+  --fedex:  #7C3AED;
+  --dhl:    #DC2626;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{
+  font-family:'IBM Plex Sans',system-ui,sans-serif;
+  background:var(--ink);color:var(--snow);
+  min-height:100vh;display:flex;font-size:14px;line-height:1.5;
+}
+
+/* ── Sidebar ── */
+#sidebar{
+  width:200px;min-height:100vh;background:var(--ink2);
+  border-right:1px solid var(--wire);display:flex;flex-direction:column;
+  position:fixed;top:0;left:0;bottom:0;z-index:20;
+}
+.logo{padding:20px 16px 16px;border-bottom:1px solid var(--wire);}
+.logo-icon{font-size:22px;margin-bottom:6px;}
+.logo h1{font-size:14px;font-weight:700;color:var(--white);letter-spacing:-0.01em;}
+.logo p{font-size:10px;color:var(--mute);margin-top:2px;font-family:'IBM Plex Mono',monospace;}
+.nav{padding:10px 8px;flex:1;}
+.nav-section{font-size:9px;font-weight:600;color:var(--dim);letter-spacing:0.1em;text-transform:uppercase;padding:10px 8px 4px;}
+.nav-btn{
+  display:flex;align-items:center;gap:8px;width:100%;padding:8px;border-radius:6px;
+  border:none;background:transparent;color:var(--soft);
+  font-family:'IBM Plex Sans',inherit;font-size:12.5px;font-weight:500;
+  cursor:pointer;text-align:left;transition:all 0.12s;margin-bottom:1px;
+}
+.nav-btn:hover{background:var(--ink3);color:var(--snow);}
+.nav-btn.active{background:var(--ink3);color:var(--cyan);}
+.nav-icon{font-size:13px;width:18px;text-align:center;flex-shrink:0;}
+
+/* API status */
+.api-panel{padding:10px 16px 16px;border-top:1px solid var(--wire);}
+.api-panel-title{font-size:9px;font-weight:600;color:var(--dim);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:8px;}
+.api-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;}
+.api-label{font-size:11px;color:var(--soft);font-family:'IBM Plex Mono',monospace;}
+.api-dot{width:7px;height:7px;border-radius:50%;background:var(--wire);flex-shrink:0;transition:background 0.3s;}
+.api-dot.ok{background:var(--green);box-shadow:0 0 6px var(--green);}
+.api-dot.demo{background:var(--amber);box-shadow:0 0 6px var(--amber);}
+
+/* ── Main ── */
+#main{margin-left:200px;flex:1;min-height:100vh;display:flex;flex-direction:column;}
+.topbar{
+  background:var(--ink2);border-bottom:1px solid var(--wire);
+  padding:14px 28px;display:flex;justify-content:space-between;align-items:center;
+  position:sticky;top:0;z-index:10;
+}
+.topbar-left h2{font-size:15px;font-weight:700;color:var(--white);}
+.topbar-left p{font-size:11px;color:var(--mute);margin-top:1px;}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+
+/* Pages */
+.page{display:none;padding:24px 28px;flex:1;}
+.page.active{display:block;}
+
+/* Cards */
+.card{background:var(--ink2);border-radius:10px;border:1px solid var(--wire);padding:20px;margin-bottom:16px;}
+.card-title{font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:14px;display:flex;align-items:center;gap:6px;}
+
+/* Grid */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.three-col{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+
+/* ── Inputs ── */
+.input{
+  width:100%;padding:10px 12px;border-radius:7px;
+  border:1px solid var(--wire);background:var(--ink);color:var(--snow);
+  font-family:'IBM Plex Mono',monospace;font-size:13px;
+  outline:none;transition:border 0.15s,background 0.15s;
+}
+.input:focus{border-color:var(--cyan2);background:var(--ink3);}
+.input::placeholder{color:var(--dim);}
+.input.has-val{border-color:var(--green);}
+.input-label{font-size:11px;font-weight:600;color:var(--soft);display:block;margin-bottom:5px;}
+.input-sub{font-size:10px;color:var(--mute);margin-bottom:6px;}
+textarea.input{resize:vertical;line-height:1.7;}
+
+/* ── Buttons ── */
+.btn{
+  padding:9px 18px;border-radius:7px;border:none;
+  font-family:'IBM Plex Sans',inherit;font-size:13px;font-weight:600;
+  cursor:pointer;transition:all 0.12s;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.btn-primary{background:var(--cyan2);color:var(--white);}
+.btn-primary:hover{background:#0284C7;}
+.btn-primary:disabled{background:var(--wire);color:var(--mute);cursor:not-allowed;}
+.btn-success{background:#16A34A;color:var(--white);}
+.btn-success:hover{background:#15803D;}
+.btn-ghost{background:transparent;color:var(--soft);border:1px solid var(--wire);}
+.btn-ghost:hover{color:var(--snow);border-color:var(--dim);}
+.btn-demo{background:rgba(167,139,250,0.15);color:var(--purple);border:1px solid rgba(167,139,250,0.3);}
+.btn-demo:hover{background:rgba(167,139,250,0.25);}
+.btn-sm{padding:6px 12px;font-size:12px;}
+.btn-danger{background:rgba(239,68,68,0.15);color:#F87171;border:1px solid rgba(239,68,68,0.3);}
+.btn-danger:hover{background:rgba(239,68,68,0.25);}
+
+/* ── Status badges ── */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;}
+.s-delivered  {background:rgba(34,197,94,0.15);color:#4ADE80;}
+.s-in_transit {background:rgba(34,211,238,0.15);color:var(--cyan);}
+.s-out_for_del{background:rgba(245,158,11,0.15);color:var(--amber);}
+.s-pending    {background:rgba(100,116,139,0.15);color:var(--soft);}
+.s-exception  {background:rgba(239,68,68,0.15);color:#F87171;}
+.s-unknown    {background:rgba(61,81,102,0.2);color:var(--mute);}
+.s-loading    {background:rgba(14,165,233,0.15);color:var(--cyan2);}
+.s-demo       {background:rgba(167,139,250,0.15);color:var(--purple);}
+.pulse{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1.2s ease-in-out infinite;flex-shrink:0;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.25}}
+
+/* ── Carrier chips ── */
+.cc{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:0.05em;font-family:'IBM Plex Mono',monospace;}
+.cc-DHL  {background:rgba(220,38,38,0.2);color:#FCA5A5;}
+.cc-FEDEX{background:rgba(124,58,237,0.2);color:#C4B5FD;}
+.cc-UPS  {background:rgba(217,119,6,0.2);color:#FCD34D;}
+.cc-OTHER{background:rgba(14,165,233,0.15);color:var(--cyan);}
+
+/* ── Progress ── */
+.progress-wrap{height:3px;background:var(--wire);border-radius:3px;overflow:hidden;margin:10px 0;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--cyan2),var(--cyan));border-radius:3px;transition:width 0.3s;}
+
+/* ── Stats ── */
+.stats-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.stat-box{background:var(--ink2);border:1px solid var(--wire);border-radius:8px;padding:10px 14px;text-align:center;min-width:70px;}
+.stat-num{font-size:22px;font-weight:700;font-family:'IBM Plex Mono',monospace;line-height:1;}
+.stat-lbl{font-size:10px;color:var(--mute);margin-top:3px;text-transform:uppercase;letter-spacing:0.06em;}
+
+/* ── Table ── */
+.tbl-wrap{border-radius:8px;border:1px solid var(--wire);overflow:hidden;}
+.tbl-head{display:grid;grid-template-columns:160px 80px 120px 1fr 130px 100px;background:var(--ink3);border-bottom:1px solid var(--wire);}
+.tbl-head span{padding:9px 12px;font-size:10px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:0.08em;border-right:1px solid var(--wire);}
+.tbl-head span:last-child{border-right:none;}
+.tbl-body{max-height:450px;overflow-y:auto;background:var(--ink2);}
+.tbl-row{display:grid;grid-template-columns:160px 80px 120px 1fr 130px 100px;border-bottom:1px solid var(--wire);transition:background 0.1s;}
+.tbl-row:hover{background:var(--ink3);}
+.tbl-row:last-child{border-bottom:none;}
+.tbl-cell{padding:10px 12px;font-size:12px;color:var(--snow);border-right:1px solid rgba(36,51,71,0.5);display:flex;align-items:center;overflow:hidden;}
+.tbl-cell:last-child{border-right:none;}
+.mono{font-family:'IBM Plex Mono',monospace;font-size:11px;}
+
+/* ── Single result ── */
+.result-card{background:var(--ink2);border:1px solid var(--wire);border-radius:10px;overflow:hidden;margin-top:16px;}
+.result-header{padding:16px 20px;display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--wire);background:var(--ink3);}
+.result-num{font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:600;color:var(--white);}
+.result-meta{display:flex;align-items:center;gap:8px;margin-top:5px;flex-wrap:wrap;}
+.result-body{display:grid;grid-template-columns:repeat(3,1fr);}
+.result-field{padding:14px 20px;border-right:1px solid var(--wire);}
+.result-field:last-child{border-right:none;}
+.result-field label{font-size:10px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:0.07em;display:block;margin-bottom:4px;}
+.result-field p{font-size:13px;color:var(--snow);font-weight:500;}
+.result-timeline{padding:16px 20px;border-top:1px solid var(--wire);}
+.tl-title{font-size:10px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:12px;}
+.tl-item{display:flex;gap:10px;margin-bottom:8px;}
+.tl-dot-col{display:flex;flex-direction:column;align-items:center;width:14px;flex-shrink:0;padding-top:4px;}
+.tl-dot{width:7px;height:7px;border-radius:50%;background:var(--wire);flex-shrink:0;}
+.tl-dot.latest{background:var(--cyan);box-shadow:0 0 8px var(--cyan);}
+.tl-line{width:1px;background:var(--wire);flex:1;min-height:14px;margin-top:3px;}
+.tl-desc{font-size:12.5px;color:var(--snow);}
+.tl-meta{font-size:11px;color:var(--mute);margin-top:1px;font-family:'IBM Plex Mono',monospace;}
+
+/* ── Upload ── */
+.upload-zone{border:1.5px dashed var(--wire);border-radius:10px;padding:36px;text-align:center;cursor:pointer;background:var(--ink2);transition:all 0.15s;}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--cyan2);background:rgba(14,165,233,0.05);}
+.upload-icon{font-size:32px;margin-bottom:8px;}
+.upload-zone h3{font-size:14px;font-weight:600;color:var(--snow);}
+.upload-zone p{font-size:12px;color:var(--mute);margin-top:4px;}
+input[type=file]{display:none;}
+
+/* ── Dashboard ── */
+.dash-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
+.dash-card{background:var(--ink2);border:1px solid var(--wire);border-radius:10px;padding:16px;}
+.dash-card .big-num{font-size:32px;font-weight:700;font-family:'IBM Plex Mono',monospace;line-height:1;margin-bottom:4px;}
+.dash-card .big-lbl{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:0.07em;}
+.carrier-row{display:flex;gap:8px;margin-top:8px;}
+.cs{flex:1;background:var(--ink3);border-radius:6px;padding:8px 10px;text-align:center;border:1px solid var(--wire);}
+.cs-num{font-size:16px;font-weight:700;font-family:'IBM Plex Mono',monospace;}
+.cs-lbl{font-size:9px;color:var(--mute);text-transform:uppercase;letter-spacing:0.06em;margin-top:2px;}
+
+/* ── Exception rows ── */
+.ex-row{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:7px;margin-bottom:8px;}
+.ex-num{font-family:'IBM Plex Mono',monospace;font-size:12px;color:#FCA5A5;font-weight:600;}
+.ex-desc{font-size:12px;color:var(--soft);flex:1;}
+
+/* ── PIN overlay ── */
+#pin-overlay{
+  display:none;position:fixed;inset:0;z-index:100;
+  background:rgba(10,15,26,0.95);backdrop-filter:blur(8px);
+  align-items:center;justify-content:center;
+}
+#pin-overlay.show{display:flex;}
+.pin-box{
+  background:var(--ink2);border:1px solid var(--wire);border-radius:16px;
+  padding:36px;text-align:center;width:320px;
+}
+.pin-icon{font-size:36px;margin-bottom:12px;}
+.pin-box h2{font-size:16px;font-weight:700;color:var(--white);margin-bottom:6px;}
+.pin-box p{font-size:12px;color:var(--mute);margin-bottom:20px;}
+.pin-dots{display:flex;justify-content:center;gap:10px;margin-bottom:20px;}
+.pin-dot{width:12px;height:12px;border-radius:50%;background:var(--wire);transition:background 0.15s;}
+.pin-dot.filled{background:var(--cyan);}
+.pin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+.pin-btn{
+  padding:14px;border-radius:8px;border:1px solid var(--wire);
+  background:var(--ink3);color:var(--snow);font-size:18px;font-weight:600;
+  font-family:'IBM Plex Mono',monospace;cursor:pointer;transition:all 0.1s;
+}
+.pin-btn:hover{background:var(--wire);border-color:var(--cyan2);}
+.pin-btn:active{transform:scale(0.95);}
+.pin-error{font-size:12px;color:#F87171;min-height:16px;margin-top:4px;}
+.pin-cancel{font-size:12px;color:var(--mute);cursor:pointer;margin-top:12px;display:inline-block;}
+.pin-cancel:hover{color:var(--soft);}
+
+/* ── Demo banner ── */
+.demo-bar{background:rgba(167,139,250,0.1);border:1px solid rgba(167,139,250,0.25);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--purple);display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+.demo-bar b{color:#C4B5FD;}
+
+/* ── Live banner ── */
+.live-bar{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);border-radius:8px;padding:10px 14px;font-size:12px;color:#4ADE80;display:flex;align-items:center;gap:8px;margin-bottom:16px;}
+
+/* ── Routing ── */
+.routing-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;background:var(--ink3);border-radius:8px;border:1px solid var(--wire);margin-bottom:16px;font-size:11px;color:var(--mute);}
+.route-chip{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;font-family:'IBM Plex Mono',monospace;}
+
+/* ── Keys grid ── */
+.keys-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+.key-field{display:flex;flex-direction:column;}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--ink);}
+::-webkit-scrollbar-thumb{background:var(--wire);border-radius:3px;}
+
+/* ── Responsive ── */
+@media(max-width:900px){
+  #sidebar{width:52px;}
+  .nav-btn span:not(.nav-icon){display:none;}
+  .logo h1,.logo p,.nav-section,.api-panel-title,.api-label{display:none;}
+  #main{margin-left:52px;}
+  .page{padding:16px;}
+  .topbar{padding:12px 16px;}
+  .dash-grid{grid-template-columns:repeat(2,1fr);}
+  .two-col,.keys-grid{grid-template-columns:1fr;}
+  .tbl-head,.tbl-row{grid-template-columns:140px 70px 110px 1fr;}
+  .tbl-head span:nth-child(5),.tbl-head span:nth-child(6),
+  .tbl-row .tbl-cell:nth-child(5),.tbl-row .tbl-cell:nth-child(6){display:none;}
+  .result-body{grid-template-columns:1fr 1fr;}
+  .three-col{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ PIN OVERLAY ══ -->
+<div id="pin-overlay">
+  <div class="pin-box">
+    <div class="pin-icon">🔐</div>
+    <h2>Settings Access</h2>
+    <p>Enter your PIN to access API settings</p>
+    <div class="pin-dots">
+      <div class="pin-dot" id="pd0"></div>
+      <div class="pin-dot" id="pd1"></div>
+      <div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div>
+      <div class="pin-dot" id="pd4"></div>
+      <div class="pin-dot" id="pd5"></div>
+    </div>
+    <div class="pin-grid">
+      <button class="pin-btn" onclick="pinPress('1')">1</button>
+      <button class="pin-btn" onclick="pinPress('2')">2</button>
+      <button class="pin-btn" onclick="pinPress('3')">3</button>
+      <button class="pin-btn" onclick="pinPress('4')">4</button>
+      <button class="pin-btn" onclick="pinPress('5')">5</button>
+      <button class="pin-btn" onclick="pinPress('6')">6</button>
+      <button class="pin-btn" onclick="pinPress('7')">7</button>
+      <button class="pin-btn" onclick="pinPress('8')">8</button>
+      <button class="pin-btn" onclick="pinPress('9')">9</button>
+      <button class="pin-btn" onclick="pinClear()" style="font-size:13px;">⌫</button>
+      <button class="pin-btn" onclick="pinPress('0')">0</button>
+      <button class="pin-btn" onclick="pinSubmit()" style="background:var(--cyan2);border-color:var(--cyan2);font-size:13px;">✓</button>
+    </div>
+    <div class="pin-error" id="pin-error"></div>
+    <span class="pin-cancel" onclick="closePIN()">Cancel</span>
+  </div>
+</div>
+
+<!-- ══ SIDEBAR ══ -->
+<nav id="sidebar">
+  <div class="logo">
+    <div class="logo-icon">📦</div>
+    <h1>ShipTrack</h1>
+    <p>INTERNAL · v2.1</p>
+  </div>
+  <div class="nav">
+    <div class="nav-section">Track</div>
+    <button class="nav-btn active" onclick="showPage('dashboard')" id="nav-dashboard">
+      <span class="nav-icon">⬡</span><span>Dashboard</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('single')" id="nav-single">
+      <span class="nav-icon">◎</span><span>Single</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('bulk')" id="nav-bulk">
+      <span class="nav-icon">≡</span><span>Bulk paste</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('excel')" id="nav-excel">
+      <span class="nav-icon">⊞</span><span>Excel</span>
+    </button>
+    <div class="nav-section">Config</div>
+    <button class="nav-btn" onclick="requestPIN()" id="nav-settings">
+      <span class="nav-icon">◈</span><span>API Keys 🔐</span>
+    </button>
+  </div>
+  <div class="api-panel">
+    <div class="api-panel-title">API Status</div>
+    <div class="api-row"><span class="api-label">DHL</span><span class="api-dot" id="dot-DHL"></span></div>
+    <div class="api-row"><span class="api-label">FedEx</span><span class="api-dot" id="dot-FEDEX"></span></div>
+    <div class="api-row"><span class="api-label">UPS</span><span class="api-dot" id="dot-UPS"></span></div>
+  </div>
+</nav>
+
+<!-- ══ MAIN ══ -->
+<main id="main">
+
+<!-- ── DASHBOARD ── -->
+<div class="page active" id="page-dashboard">
+  <div class="topbar">
+    <div class="topbar-left">
+      <h2>Dashboard</h2>
+      <p id="dash-subtitle">No data yet — run a search to populate your overview</p>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-demo btn-sm" onclick="loadDemo();showPage('bulk')">✦ Load demo data</button>
+    </div>
+  </div>
+  <div style="padding:24px 28px;">
+    <div class="dash-grid">
+      <div class="dash-card"><div class="big-num" id="d-total" style="color:var(--snow);">—</div><div class="big-lbl">Total tracked</div></div>
+      <div class="dash-card"><div class="big-num" id="d-delivered" style="color:#4ADE80;">—</div><div class="big-lbl">Delivered</div></div>
+      <div class="dash-card"><div class="big-num" id="d-transit" style="color:var(--cyan);">—</div><div class="big-lbl">In transit</div></div>
+      <div class="dash-card"><div class="big-num" id="d-issues" style="color:#F87171;">—</div><div class="big-lbl">Need attention</div></div>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">◈ By carrier</div>
+        <div class="carrier-row">
+          <div class="cs"><div class="cs-num" id="cs-dhl" style="color:#FCA5A5;">—</div><div class="cs-lbl">DHL</div></div>
+          <div class="cs"><div class="cs-num" id="cs-fedex" style="color:#C4B5FD;">—</div><div class="cs-lbl">FedEx</div></div>
+          <div class="cs"><div class="cs-num" id="cs-ups" style="color:#FCD34D;">—</div><div class="cs-lbl">UPS</div></div>
+          <div class="cs"><div class="cs-num" id="cs-other" style="color:var(--cyan);">—</div><div class="cs-lbl">Other</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title" style="color:#F87171;">⚠ Exceptions</div>
+        <div id="dash-exceptions"><p style="color:var(--mute);font-size:12px;">No exceptions — run a search first.</p></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">◎ Recent results</div>
+      <div id="dash-recent"><p style="color:var(--mute);font-size:12px;">Track some shipments and results appear here.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── SINGLE ── -->
+<div class="page" id="page-single">
+  <div class="topbar">
+    <div class="topbar-left"><h2>Single Shipment</h2><p>Full event history for one tracking number</p></div>
+  </div>
+  <div style="padding:24px 28px;">
+    <div id="single-banner"></div>
+    <div class="card">
+      <div class="card-title">◎ Enter tracking number</div>
+      <div style="display:flex;gap:10px;">
+        <input class="input" id="single-input" placeholder="Any tracking number — carrier detected automatically" style="flex:1;"/>
+        <button class="btn btn-primary" onclick="trackSingle()">Track</button>
+      </div>
+      <div id="single-hint" style="margin-top:8px;font-size:11px;color:var(--mute);font-family:'IBM Plex Mono',monospace;min-height:16px;"></div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:11px;color:var(--mute);">Try demo:</span>
+        <button onclick="demoSingle('JD014600006281496284')" style="font-size:11px;padding:3px 10px;border-radius:12px;border:1px solid rgba(220,38,38,0.3);background:rgba(220,38,38,0.1);cursor:pointer;color:#FCA5A5;font-weight:700;">DHL sample</button>
+        <button onclick="demoSingle('794600761408')" style="font-size:11px;padding:3px 10px;border-radius:12px;border:1px solid rgba(124,58,237,0.3);background:rgba(124,58,237,0.1);cursor:pointer;color:#C4B5FD;font-weight:700;">FedEx sample</button>
+        <button onclick="demoSingle('1Z999AA10123456784')" style="font-size:11px;padding:3px 10px;border-radius:12px;border:1px solid rgba(217,119,6,0.3);background:rgba(217,119,6,0.1);cursor:pointer;color:#FCD34D;font-weight:700;">UPS sample</button>
+      </div>
+    </div>
+    <div id="single-result"></div>
+  </div>
+</div>
+
+<!-- ── BULK ── -->
+<div class="page" id="page-bulk">
+  <div class="topbar">
+    <div class="topbar-left"><h2>Bulk Track</h2><p>Paste multiple tracking numbers — one per line</p></div>
+    <div class="topbar-right">
+      <button class="btn btn-demo btn-sm" onclick="loadDemo()">✦ Load 40 demo shipments</button>
+    </div>
+  </div>
+  <div style="padding:24px 28px;">
+    <div id="bulk-banner"></div>
+    <div class="card">
+      <div class="card-title">≡ Paste tracking numbers</div>
+      <textarea class="input" id="bulk-input" rows="6" placeholder="One per line:&#10;&#10;JD014600006281496284&#10;794600761408&#10;1Z999AA10123456784"></textarea>
+      <div style="display:flex;gap:10px;margin-top:12px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="trackBulk()" id="bulk-btn">▶ Track all</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearBulk()">Clear</button>
+        <span id="bulk-count" style="font-size:11px;color:var(--mute);font-family:'IBM Plex Mono',monospace;"></span>
+      </div>
+      <div class="progress-wrap" id="bulk-pw" style="display:none;"><div class="progress-fill" id="bulk-pf" style="width:0%"></div></div>
+    </div>
+    <div id="bulk-results" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
+        <div class="stats-row" id="bulk-stats" style="margin-bottom:0;"></div>
+        <button class="btn btn-success btn-sm" onclick="exportBulk()">⬇ Download Excel</button>
+      </div>
+      <div class="tbl-wrap">
+        <div class="tbl-head"><span>Tracking #</span><span>Carrier</span><span>Status</span><span>Last event</span><span>Location</span><span>Est. delivery</span></div>
+        <div class="tbl-body" id="bulk-tbody"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── EXCEL ── -->
+<div class="page" id="page-excel">
+  <div class="topbar">
+    <div class="topbar-left"><h2>Excel Upload</h2><p>Upload a spreadsheet — get back results as Excel</p></div>
+    <div class="topbar-right">
+      <button class="btn btn-ghost btn-sm" onclick="downloadTemplate()">⬇ Download template</button>
+    </div>
+  </div>
+  <div style="padding:24px 28px;">
+    <div id="excel-banner"></div>
+    <div class="card">
+      <div class="card-title">⊞ Upload file</div>
+      <div class="upload-zone" id="upload-zone"
+        onclick="document.getElementById('file-input').click()"
+        ondragover="event.preventDefault();this.classList.add('drag')"
+        ondragleave="this.classList.remove('drag')"
+        ondrop="handleDrop(event)">
+        <div class="upload-icon">📂</div>
+        <h3 id="upload-label">Drop your Excel file here, or click to browse</h3>
+        <p>.xlsx · .xls · .csv — needs a column with tracking numbers</p>
+        <button class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="event.stopPropagation();document.getElementById('file-input').click()">Browse files</button>
+      </div>
+      <input type="file" id="file-input" accept=".xlsx,.xls,.csv" onchange="handleFile(event)"/>
+      <div id="file-preview" style="display:none;margin-top:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
+          <div>
+            <p style="font-weight:600;color:var(--snow);font-size:13px;" id="file-name"></p>
+            <p style="font-size:11px;color:var(--mute);margin-top:2px;" id="file-rows"></p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-ghost btn-sm" onclick="resetUpload()">Remove</button>
+            <button class="btn btn-primary btn-sm" id="process-btn" onclick="processExcel()">▶ Track &amp; Download</button>
+          </div>
+        </div>
+        <div class="progress-wrap" id="excel-pw" style="display:none;"><div class="progress-fill" id="excel-pf" style="width:0%"></div></div>
+        <div class="tbl-wrap">
+          <div class="tbl-head"><span>Tracking #</span><span>Carrier</span><span>Status</span><span>Last event</span><span>Location</span><span>Est. delivery</span></div>
+          <div class="tbl-body" id="excel-tbody"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── SETTINGS ── -->
+<div class="page" id="page-settings">
+  <div class="topbar">
+    <div class="topbar-left"><h2>API Keys 🔐</h2><p>PIN protected — saved to your browser only</p></div>
+    <div class="topbar-right">
+      <button class="btn btn-danger btn-sm" onclick="clearAllKeys()">Clear all keys</button>
+    </div>
+  </div>
+  <div style="padding:24px 28px;">
+
+    <div class="routing-row">
+      <span style="font-weight:600;color:var(--soft);">Routing:</span>
+      <span class="route-chip" style="background:rgba(220,38,38,0.15);color:#FCA5A5;">DHL → Direct API ✅ Live</span>
+      <span class="route-chip" style="background:rgba(124,58,237,0.15);color:#C4B5FD;">FedEx → Direct API ⏳ Pending</span>
+      <span class="route-chip" style="background:rgba(217,119,6,0.15);color:#FCD34D;">UPS → Direct API ⏳ Pending</span>
+    </div>
+
+    <div class="card">
+      <div class="card-title">◈ Carrier API keys</div>
+      <div class="keys-grid">
+        <div class="key-field">
+          <span class="input-label" style="color:#FCA5A5;">DHL API Key <span style="background:rgba(34,197,94,0.15);color:#4ADE80;font-size:9px;padding:2px 6px;border-radius:8px;margin-left:4px;">LIVE</span></span>
+          <span class="input-sub">developer.dhl.com — Shipment Tracking Unified</span>
+          <input class="input" type="password" id="k-dhl" placeholder="DHL API Key" oninput="saveKey('DHL',this.value)"/>
+          <button class="btn btn-ghost btn-sm" style="margin-top:6px;width:fit-content;" onclick="toggleShow('k-dhl')">👁 Show/Hide</button>
+        </div>
+        <div class="key-field">
+          <span class="input-label" style="color:#C4B5FD;">FedEx Client ID <span style="background:rgba(245,158,11,0.15);color:var(--amber);font-size:9px;padding:2px 6px;border-radius:8px;margin-left:4px;">PENDING</span></span>
+          <span class="input-sub">developer.fedex.com → Production Key → API Key</span>
+          <input class="input" type="password" id="k-fedex-id" placeholder="FedEx Client ID" oninput="saveKey('FEDEX_ID',this.value)"/>
+        </div>
+        <div class="key-field">
+          <span class="input-label" style="color:#C4B5FD;">FedEx Client Secret</span>
+          <span class="input-sub">Same project → Secret Key</span>
+          <input class="input" type="password" id="k-fedex-secret" placeholder="FedEx Client Secret" oninput="saveKey('FEDEX_SECRET',this.value)"/>
+        </div>
+        <div class="key-field">
+          <span class="input-label" style="color:#FCD34D;">UPS Bearer Token <span style="background:rgba(245,158,11,0.15);color:var(--amber);font-size:9px;padding:2px 6px;border-radius:8px;margin-left:4px;">PENDING</span></span>
+          <span class="input-sub">developer.ups.com → Bearer token</span>
+          <input class="input" type="password" id="k-ups" placeholder="UPS Bearer Token" oninput="saveKey('UPS',this.value)"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">◈ EmailJS — automated alerts</div>
+      <div class="three-col">
+        <div class="key-field">
+          <span class="input-label">Public Key</span>
+          <span class="input-sub">emailjs.com → Account → General</span>
+          <input class="input" type="password" id="k-ejs-pub" placeholder="Public key" oninput="saveKey('EJS_PUB',this.value)"/>
+        </div>
+        <div class="key-field">
+          <span class="input-label">Service ID</span>
+          <span class="input-sub">EmailJS → Email Services</span>
+          <input class="input" type="password" id="k-ejs-svc" placeholder="service_xxxxxxx" oninput="saveKey('EJS_SVC',this.value)"/>
+        </div>
+        <div class="key-field">
+          <span class="input-label">Template ID</span>
+          <span class="input-sub">EmailJS → Email Templates</span>
+          <input class="input" type="password" id="k-ejs-tpl" placeholder="template_xxxxxxx" oninput="saveKey('EJS_TPL',this.value)"/>
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--mute);margin-top:12px;">Alerts: API failures · DHL rate limit · bulk completion · exceptions</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔐 Change PIN</div>
+      <div style="display:flex;gap:10px;align-items:flex-end;max-width:400px;">
+        <div style="flex:1;">
+          <span class="input-label">New PIN (4-6 digits)</span>
+          <input class="input" type="password" id="new-pin" placeholder="Enter new PIN" maxlength="6"/>
+        </div>
+        <button class="btn btn-primary" onclick="changePin()">Update PIN</button>
+      </div>
+      <p id="pin-change-msg" style="font-size:11px;margin-top:8px;min-height:16px;"></p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📖 How to get each key</div>
+      <div class="two-col" style="font-size:12px;">
+        <div>
+          <p style="font-weight:700;color:#FCA5A5;margin-bottom:6px;">DHL <span style="font-size:10px;background:rgba(34,197,94,0.15);color:#4ADE80;padding:2px 7px;border-radius:8px;">FREE · No business account needed</span></p>
+          <ol style="padding-left:16px;color:var(--mute);line-height:2;">
+            <li>Go to <span style="color:var(--cyan);font-family:'IBM Plex Mono',monospace;">developer.dhl.com</span></li>
+            <li>Register with personal email</li>
+            <li>Select Shipment Tracking - Unified</li>
+            <li>Create app → copy API key here</li>
+          </ol>
+        </div>
+        <div>
+          <p style="font-weight:700;color:#C4B5FD;margin-bottom:6px;">FedEx <span style="font-size:10px;background:rgba(245,158,11,0.12);color:var(--amber);padding:2px 7px;border-radius:8px;">FREE · Needs FedEx account</span></p>
+          <ol style="padding-left:16px;color:var(--mute);line-height:2;">
+            <li>Go to <span style="color:var(--cyan);font-family:'IBM Plex Mono',monospace;">developer.fedex.com</span></li>
+            <li>Create project → select Track API</li>
+            <li>Production Key tab → get Client ID + Secret</li>
+            <li>Tool refreshes token automatically</li>
+          </ol>
+        </div>
+        <div>
+          <p style="font-weight:700;color:#FCD34D;margin-bottom:6px;">UPS <span style="font-size:10px;background:rgba(245,158,11,0.12);color:var(--amber);padding:2px 7px;border-radius:8px;">FREE · Needs UPS account</span></p>
+          <ol style="padding-left:16px;color:var(--mute);line-height:2;">
+            <li>Go to <span style="color:var(--cyan);font-family:'IBM Plex Mono',monospace;">developer.ups.com</span></li>
+            <li>Create app → select Tracking</li>
+            <li>Associate shipping account</li>
+            <li>Get Client ID + Secret</li>
+          </ol>
+        </div>
+        <div>
+          <p style="font-weight:700;color:var(--soft);margin-bottom:6px;">EmailJS <span style="font-size:10px;background:rgba(34,197,94,0.15);color:#4ADE80;padding:2px 7px;border-radius:8px;">200 emails/mo FREE</span></p>
+          <ol style="padding-left:16px;color:var(--mute);line-height:2;">
+            <li>Go to <span style="color:var(--cyan);font-family:'IBM Plex Mono',monospace;">emailjs.com</span></li>
+            <li>Create account + connect Gmail</li>
+            <li>Create email template</li>
+            <li>Copy Public Key + Service + Template IDs</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ══ BAKED DEFAULTS — change these to update default keys ══
+const DEFAULTS = {
+  DHL:          'R5wJJAiac7do6WrCqOAFhzv8E4qxCpwr', // ← Your DHL key
+  FEDEX_ID:     '',
+  FEDEX_SECRET: '',
+  UPS:          '',
+  EJS_PUB:      'hU0ZGuJrOuEzVINjK',  // ← Your EmailJS public key
+  EJS_SVC:      'service_hruvcuu',      // ← Your EmailJS service ID
+  EJS_TPL:      '',
+};
+
+// ══ PIN — change this value to update your PIN ══
+const CORRECT_PIN = localStorage.getItem('st_pin') || '123456';
+
+// ══ State ══
+let KEYS = {};
+let fedexToken = null;
+let fedexTokenExpiry = 0;
+let uploadedRows = [];
+let bulkResults = [];
+let allResults = [];
+let pinUnlocked = false;
+let pinBuffer = '';
+
+// ══ Init ══
+window.onload = () => {
+  Object.keys(DEFAULTS).forEach(k => {
+    KEYS[k] = localStorage.getItem('st_'+k) || DEFAULTS[k];
+  });
+  loadKeyFields();
+  updateDots();
+  updateBanners();
+  document.addEventListener('keydown', e => {
+    if (document.activeElement.id === 'single-input' && e.key === 'Enter') trackSingle();
+  });
+};
+
+function loadKeyFields() {
+  const map = { 'k-dhl':'DHL','k-fedex-id':'FEDEX_ID','k-fedex-secret':'FEDEX_SECRET','k-ups':'UPS','k-ejs-pub':'EJS_PUB','k-ejs-svc':'EJS_SVC','k-ejs-tpl':'EJS_TPL' };
+  Object.entries(map).forEach(([id,key]) => {
+    const el = document.getElementById(id);
+    if (el && KEYS[key]) { el.value = KEYS[key]; el.classList.add('has-val'); }
+  });
+}
+
+function saveKey(k, v) {
+  KEYS[k] = v.trim();
+  if (v.trim()) localStorage.setItem('st_'+k, v.trim());
+  else localStorage.removeItem('st_'+k);
+  const map = { DHL:'k-dhl',FEDEX_ID:'k-fedex-id',FEDEX_SECRET:'k-fedex-secret',UPS:'k-ups',EJS_PUB:'k-ejs-pub',EJS_SVC:'k-ejs-svc',EJS_TPL:'k-ejs-tpl' };
+  const el = document.getElementById(map[k]);
+  if (el) el.classList.toggle('has-val', !!v.trim());
+  updateDots();
+  updateBanners();
+  if (k==='FEDEX_ID'||k==='FEDEX_SECRET') { fedexToken=null; fedexTokenExpiry=0; }
+}
+
+function clearAllKeys() {
+  if (!confirm('Clear all saved API keys? Baked-in defaults will still apply.')) return;
+  Object.keys(DEFAULTS).forEach(k => localStorage.removeItem('st_'+k));
+  Object.keys(DEFAULTS).forEach(k => KEYS[k] = DEFAULTS[k]);
+  loadKeyFields();
+  updateDots();
+  updateBanners();
+}
+
+function toggleShow(id) {
+  const el = document.getElementById(id);
+  if (el) el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function changePin() {
+  const val = document.getElementById('new-pin').value.trim();
+  const msg = document.getElementById('pin-change-msg');
+  if (!/^\d{4,6}$/.test(val)) { msg.style.color='#F87171'; msg.textContent='PIN must be 4-6 digits.'; return; }
+  localStorage.setItem('st_pin', val);
+  msg.style.color='#4ADE80';
+  msg.textContent='PIN updated successfully!';
+  document.getElementById('new-pin').value='';
+  setTimeout(()=>msg.textContent='',3000);
+}
+
+function updateDots() {
+  const hasDHL = !!KEYS.DHL;
+  const hasFedEx = !!(KEYS.FEDEX_ID && KEYS.FEDEX_SECRET);
+  const hasUPS = !!KEYS.UPS;
+  setDot('DHL', hasDHL ? 'ok' : 'off');
+  setDot('FEDEX', hasFedEx ? 'ok' : 'off');
+  setDot('UPS', hasUPS ? 'ok' : 'off');
+}
+
+function setDot(id, state) {
+  const d = document.getElementById('dot-'+id);
+  if (!d) return;
+  d.className = 'api-dot' + (state==='ok' ? ' ok' : state==='demo' ? ' demo' : '');
+}
+
+function updateBanners() {
+  const hasDHL = !!KEYS.DHL;
+  const hasFedEx = !!(KEYS.FEDEX_ID && KEYS.FEDEX_SECRET);
+  const hasUPS = !!KEYS.UPS;
+  const anyLive = hasDHL || hasFedEx || hasUPS;
+
+  const liveParts = [];
+  if (hasDHL) liveParts.push('<span style="color:#FCA5A5;font-weight:700;">DHL ✓</span>');
+  if (hasFedEx) liveParts.push('<span style="color:#C4B5FD;font-weight:700;">FedEx ✓</span>');
+  if (hasUPS) liveParts.push('<span style="color:#FCD34D;font-weight:700;">UPS ✓</span>');
+
+  const demoParts = [];
+  if (!hasDHL) demoParts.push('DHL');
+  if (!hasFedEx) demoParts.push('FedEx');
+  if (!hasUPS) demoParts.push('UPS');
+
+  ['single','bulk','excel'].forEach(page => {
+    const el = document.getElementById(page+'-banner');
+    if (!el) return;
+    if (anyLive) {
+      el.innerHTML = `<div class="live-bar">✅ Live tracking: ${liveParts.join(' · ')}${demoParts.length?' &nbsp;·&nbsp; <span style="color:var(--mute);">Demo: '+demoParts.join(', ')+'</span>':''}</div>`;
+    } else {
+      el.innerHTML = `<div class="demo-bar"><b>Demo mode</b> — all results are simulated. Add API keys in <button onclick="requestPIN()" style="background:none;border:none;color:var(--purple);font-weight:700;cursor:pointer;font-size:12px;text-decoration:underline;">Settings 🔐</button> to enable live tracking.</div>`;
+    }
+  });
+}
+
+// ══ PIN ══
+function requestPIN() {
+  if (pinUnlocked) { showPage('settings'); return; }
+  pinBuffer = '';
+  updatePinDots();
+  document.getElementById('pin-error').textContent = '';
+  document.getElementById('pin-overlay').classList.add('show');
+}
+
+function closePIN() {
+  document.getElementById('pin-overlay').classList.remove('show');
+  pinBuffer = '';
+}
+
+function pinPress(d) {
+  if (pinBuffer.length >= 6) return;
+  pinBuffer += d;
+  updatePinDots();
+  if (pinBuffer.length === 6) setTimeout(pinSubmit, 200);
+}
+
+function pinClear() {
+  pinBuffer = pinBuffer.slice(0,-1);
+  updatePinDots();
+  document.getElementById('pin-error').textContent = '';
+}
+
+function updatePinDots() {
+  for (let i=0;i<6;i++) {
+    const d = document.getElementById('pd'+i);
+    if (d) d.classList.toggle('filled', i < pinBuffer.length);
+  }
+}
+
+function pinSubmit() {
+  const correct = localStorage.getItem('st_pin') || CORRECT_PIN;
+  if (pinBuffer === correct) {
+    pinUnlocked = true;
+    document.getElementById('pin-overlay').classList.remove('show');
+    showPage('settings');
+    pinBuffer = '';
+    // Auto-lock after 10 minutes
+    setTimeout(()=>{ pinUnlocked=false; }, 10*60*1000);
+  } else {
+    document.getElementById('pin-error').textContent = 'Incorrect PIN — try again';
+    pinBuffer = '';
+    updatePinDots();
+    // Shake animation
+    const box = document.querySelector('.pin-box');
+    box.style.animation = 'none';
+    box.offsetHeight;
+    box.style.transform = 'translateX(-8px)';
+    setTimeout(()=>box.style.transform='translateX(8px)',80);
+    setTimeout(()=>box.style.transform='translateX(-4px)',160);
+    setTimeout(()=>box.style.transform='translateX(0)',240);
+  }
+}
+
+// ══ Navigation ══
+function showPage(name) {
+  if (name==='settings' && !pinUnlocked) { requestPIN(); return; }
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.getElementById('nav-'+name)?.classList.add('active');
+}
+
+// ══ Carrier detection ══
+function detectCarrier(n) {
+  n=(n||'').replace(/\s/g,'').toUpperCase();
+  if (/^1Z[A-Z0-9]{16}$/.test(n)) return 'UPS';
+  if (/^(94|93|92|95)\d{18,20}$/.test(n)||/^[A-Z]{2}\d{9}US$/.test(n)) return 'USPS';
+  if (/^\d{12}$/.test(n)||/^\d{15}$/.test(n)||/^7\d{11,13}$/.test(n)) return 'FEDEX';
+  if (/^\d{10}$/.test(n)||/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(n)||/^JD\d{18}$/.test(n)) return 'DHL';
+  if (/^\d{16}$/.test(n)) return 'CANADA_POST';
+  if (/^[A-Z]{2}\d{9}GB$/.test(n)) return 'ROYAL_MAIL';
+  return 'OTHER';
+}
+
+const SM = {
+  delivered:   {label:'Delivered',        cls:'s-delivered'},
+  in_transit:  {label:'In Transit',       cls:'s-in_transit'},
+  out_for_del: {label:'Out for Delivery', cls:'s-out_for_del'},
+  pending:     {label:'Pending',          cls:'s-pending'},
+  exception:   {label:'Exception',        cls:'s-exception'},
+  unknown:     {label:'Unknown',          cls:'s-unknown'},
+  loading:     {label:'Tracking…',        cls:'s-loading'},
+  demo:        {label:'Demo',             cls:'s-demo'},
+};
+
+function badge(s) {
+  const m=SM[s]||SM.unknown;
+  const pulse=['in_transit','out_for_del','loading'].includes(s)?'<span class="pulse"></span>':'';
+  return `<span class="badge ${m.cls}">${pulse}${m.label}</span>`;
+}
+
+function cc(carrier) {
+  const cls=['FEDEX','DHL','UPS'].includes(carrier)?'cc-'+carrier:'cc-OTHER';
+  return `<span class="cc ${cls}">${(carrier||'OTHER').replace('_',' ')}</span>`;
+}
+
+// ══ FedEx token (auto-refresh every 55 min) ══
+async function getFedExToken() {
+  if (fedexToken && Date.now()<fedexTokenExpiry) return fedexToken;
+  if (!KEYS.FEDEX_ID||!KEYS.FEDEX_SECRET) throw new Error('FedEx credentials not configured');
+  const r=await fetch('https://apis.fedex.com/oauth/token',{
+    method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:`grant_type=client_credentials&client_id=${encodeURIComponent(KEYS.FEDEX_ID)}&client_secret=${encodeURIComponent(KEYS.FEDEX_SECRET)}`
+  });
+  if (!r.ok) throw new Error(`FedEx auth failed (${r.status})`);
+  const d=await r.json();
+  fedexToken=d.access_token;
+  fedexTokenExpiry=Date.now()+(d.expires_in-120)*1000;
+  return fedexToken;
+}
+
+// ══ Retry wrapper ══
+async function withRetry(fn,retries=3) {
+  for (let i=0;i<retries;i++) {
+    try { return await fn(); }
+    catch(e) { if (i===retries-1) throw e; await new Promise(r=>setTimeout(r,1000*(i+1))); }
+  }
+}
+
+// ══ DHL API ══
+async function callDHL(num) {
+  return withRetry(async()=>{
+    const r=await fetch(`https://api-eu.dhl.com/track/shipments?trackingNumber=${num}`,{headers:{'DHL-API-Key':KEYS.DHL}});
+    if (r.status===429) { sendAlert('DHL daily limit reached (250/day). Resets at midnight GMT.'); throw new Error('DHL daily limit reached — resets midnight GMT'); }
+    if (!r.ok) throw new Error(`DHL API error (${r.status})`);
+    const d=await r.json();
+    const s=d?.shipments?.[0];
+    const evs=s?.events||[];
+    const sm2={delivered:'delivered',transit:'in_transit','out-for-delivery':'out_for_del',failure:'exception'};
+    return {
+      status:sm2[s?.status?.statusCode]||'unknown',
+      description:evs[0]?.description||'—',
+      location:evs[0]?.location?.address?.addressLocality||'—',
+      timestamp:evs[0]?.timestamp?.split('T')[0]||'—',
+      estimatedDelivery:s?.estimatedTimeOfDelivery?.split('T')[0]||'—',
+      via:'DHL API',
+      events:evs.map(e=>({desc:e.description||'—',loc:e.location?.address?.addressLocality||'—',time:e.timestamp?.split('T')[0]||'—'}))
+    };
+  });
+}
+
+// ══ FedEx API ══
+async function callFedEx(num) {
+  return withRetry(async()=>{
+    const tok=await getFedExToken();
+    const r=await fetch('https://apis.fedex.com/track/v1/trackingnumbers',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${tok}`,'X-locale':'en_US'},
+      body:JSON.stringify({includeDetailedScans:true,trackingInfo:[{trackingNumberInfo:{trackingNumber:num}}]})
+    });
+    if (!r.ok) throw new Error(`FedEx API error (${r.status})`);
+    const d=await r.json();
+    const pkg=d?.output?.completeTrackResults?.[0]?.trackResults?.[0];
+    const evs=pkg?.scanEvents||[];
+    const sm2={DL:'delivered',OD:'out_for_del',IT:'in_transit',DP:'in_transit',AR:'in_transit',PU:'in_transit',DE:'exception',CA:'exception',PX:'pending',IN:'pending'};
+    return {
+      status:sm2[pkg?.latestStatusDetail?.code]||'unknown',
+      description:evs[0]?.eventDescription||'—',
+      location:evs[0]?.scanLocation?.city?`${evs[0].scanLocation.city}, ${evs[0].scanLocation.stateOrProvinceCode}`:'—',
+      timestamp:evs[0]?.date||'—',
+      estimatedDelivery:pkg?.estimatedDeliveryTimeWindow?.window?.begins?.split('T')[0]||'—',
+      via:'FedEx API',
+      events:evs.map(e=>({desc:e.eventDescription||'—',loc:e.scanLocation?.city?`${e.scanLocation.city}, ${e.scanLocation.stateOrProvinceCode}`:'—',time:e.date||'—'}))
+    };
+  });
+}
+
+// ══ UPS API ══
+async function callUPS(num) {
+  return withRetry(async()=>{
+    const r=await fetch(`https://onlinetools.ups.com/api/track/v1/details/${num}?locale=en_US`,{
+      headers:{transId:`t${Date.now()}`,transactionSrc:'ShipTrack',Authorization:`Bearer ${KEYS.UPS}`}
+    });
+    if (!r.ok) throw new Error(`UPS API error (${r.status})`);
+    const d=await r.json();
+    const pkg=d?.trackResponse?.shipment?.[0]?.package?.[0];
+    const act=pkg?.activity||[];
+    const addr=a=>[a?.city,a?.stateProvince,a?.countryCode].filter(Boolean).join(', ')||'—';
+    const sm2={D:'delivered',I:'in_transit',O:'out_for_del',X:'exception',P:'pending'};
+    return {
+      status:sm2[pkg?.status?.statusCode]||'unknown',
+      description:act[0]?.status?.description||'—',
+      location:addr(act[0]?.location?.address),
+      timestamp:act[0]?.date||'—',
+      estimatedDelivery:pkg?.deliveryDate?.[0]?.date||'—',
+      via:'UPS API',
+      events:act.map(a=>({desc:a.status?.description||'—',loc:addr(a.location?.address),time:`${a.date||''} ${a.time||''}`.trim()}))
+    };
+  });
+}
+
+// ══ Demo data ══
+const DEMOS = {
+  'JD014600006281496284':{carrier:'DHL',status:'delivered',description:'Delivered — Signed by JOHNSON',location:'London, GB',estimatedDelivery:'2026-06-29',timestamp:'2026-06-29',via:'DHL API (demo)',events:[{desc:'Delivered — Signed by JOHNSON',loc:'London, GB',time:'Jun 29, 11:42'},{desc:'Out for delivery',loc:'London, GB',time:'Jun 29, 07:15'},{desc:'Arrived at DHL facility',loc:'London, GB',time:'Jun 29, 04:30'},{desc:'Departed from Leipzig hub',loc:'Leipzig, DE',time:'Jun 28, 21:00'}]},
+  '794600761408':{carrier:'FEDEX',status:'out_for_del',description:'On FedEx vehicle for delivery',location:'Dallas, TX',estimatedDelivery:'2026-07-01',timestamp:'2026-07-01',via:'FedEx API (demo)',events:[{desc:'On vehicle for delivery',loc:'Dallas, TX',time:'Jul 1, 07:30'},{desc:'At local FedEx facility',loc:'Dallas, TX',time:'Jul 1, 05:10'},{desc:'Departed FedEx hub',loc:'Memphis, TN',time:'Jun 30, 23:50'}]},
+  '1Z999AA10123456784':{carrier:'UPS',status:'in_transit',description:'Departed from facility',location:'Louisville, KY',estimatedDelivery:'2026-07-03',timestamp:'2026-06-30',via:'UPS API (demo)',events:[{desc:'Departed from facility',loc:'Louisville, KY',time:'Jun 30, 14:22'},{desc:'Arrived at facility',loc:'Louisville, KY',time:'Jun 30, 09:15'},{desc:'Package picked up',loc:'New York, NY',time:'Jun 28, 16:00'}]},
+};
+
+const DEMO_BULK=[
+  {t:'1Z999AA10123456784',c:'UPS',s:'in_transit',d:'Departed from facility',l:'Louisville, KY, US',e:'2026-07-03',v:'UPS API (demo)'},
+  {t:'1Z12345E0205271688',c:'UPS',s:'delivered',d:'Delivered — Front Door',l:'Austin, TX, US',e:'2026-06-28',v:'UPS API (demo)'},
+  {t:'1ZW7R8900317751068',c:'UPS',s:'out_for_del',d:'Out for delivery',l:'Chicago, IL, US',e:'2026-07-01',v:'UPS API (demo)'},
+  {t:'1Z6V3A890314506049',c:'UPS',s:'delivered',d:'Delivered — Neighbor',l:'Seattle, WA, US',e:'2026-06-29',v:'UPS API (demo)'},
+  {t:'1ZR790W70314761625',c:'UPS',s:'exception',d:'Address correction needed',l:'Phoenix, AZ, US',e:'—',v:'UPS API (demo)'},
+  {t:'1Z4R02160303236672',c:'UPS',s:'in_transit',d:'Arrived at facility',l:'Memphis, TN, US',e:'2026-07-03',v:'UPS API (demo)'},
+  {t:'1Z9VA0310394032854',c:'UPS',s:'pending',d:'Label created, awaiting pickup',l:'New York, NY, US',e:'2026-07-04',v:'UPS API (demo)'},
+  {t:'1ZF648X70314487835',c:'UPS',s:'delivered',d:'Delivered — Reception',l:'Miami, FL, US',e:'2026-06-27',v:'UPS API (demo)'},
+  {t:'1Z8R04E90314534413',c:'UPS',s:'in_transit',d:'In transit to destination',l:'Denver, CO, US',e:'2026-07-03',v:'UPS API (demo)'},
+  {t:'1Z8F0A310306552092',c:'UPS',s:'out_for_del',d:'On vehicle for delivery',l:'Boston, MA, US',e:'2026-07-01',v:'UPS API (demo)'},
+  {t:'794600761408',c:'FEDEX',s:'out_for_del',d:'On FedEx vehicle for delivery',l:'Dallas, TX',e:'2026-07-01',v:'FedEx API (demo)'},
+  {t:'449044304137821',c:'FEDEX',s:'delivered',d:'Delivered — Left at door',l:'San Francisco, CA',e:'2026-06-29',v:'FedEx API (demo)'},
+  {t:'799503721918',c:'FEDEX',s:'in_transit',d:'Departed FedEx hub',l:'Memphis, TN',e:'2026-07-02',v:'FedEx API (demo)'},
+  {t:'771613423732',c:'FEDEX',s:'exception',d:'Delivery attempted — no access',l:'Atlanta, GA',e:'2026-07-02',v:'FedEx API (demo)'},
+  {t:'700958995035',c:'FEDEX',s:'delivered',d:'Delivered — Signed by SMITH',l:'Houston, TX',e:'2026-06-28',v:'FedEx API (demo)'},
+  {t:'797806677146',c:'FEDEX',s:'pending',d:'Shipment information sent to FedEx',l:'—',e:'2026-07-05',v:'FedEx API (demo)'},
+  {t:'728980598553',c:'FEDEX',s:'in_transit',d:'At local FedEx facility',l:'Portland, OR',e:'2026-07-02',v:'FedEx API (demo)'},
+  {t:'749333905981',c:'FEDEX',s:'delivered',d:'Delivered — Package room',l:'Las Vegas, NV',e:'2026-06-30',v:'FedEx API (demo)'},
+  {t:'920241085725456',c:'FEDEX',s:'in_transit',d:'In transit',l:'Indianapolis, IN',e:'2026-07-03',v:'FedEx API (demo)'},
+  {t:'568402662397',c:'FEDEX',s:'exception',d:'Package damaged in transit',l:'Cincinnati, OH',e:'—',v:'FedEx API (demo)'},
+  {t:'JD014600006281496284',c:'DHL',s:'delivered',d:'Delivered — Signed by JOHNSON',l:'London, GB',e:'2026-06-29',v:'DHL API (demo)'},
+  {t:'1234567890',c:'DHL',s:'in_transit',d:'Departed from DHL hub',l:'Leipzig, DE',e:'2026-07-03',v:'DHL API (demo)'},
+  {t:'JD000600008800310424',c:'DHL',s:'out_for_del',d:'With delivery courier',l:'Paris, FR',e:'2026-07-01',v:'DHL API (demo)'},
+  {t:'AB123456789DE',c:'DHL',s:'exception',d:'Customs hold — documentation required',l:'Frankfurt, DE',e:'—',v:'DHL API (demo)'},
+  {t:'JD014600006281496300',c:'DHL',s:'delivered',d:'Delivered — Left in mailbox',l:'Amsterdam, NL',e:'2026-06-28',v:'DHL API (demo)'},
+  {t:'3654321098',c:'DHL',s:'pending',d:'Shipment info received',l:'—',e:'2026-07-06',v:'DHL API (demo)'},
+  {t:'JD000600008800310500',c:'DHL',s:'in_transit',d:'Arrived at destination country',l:'Madrid, ES',e:'2026-07-02',v:'DHL API (demo)'},
+  {t:'CD123456789DE',c:'DHL',s:'delivered',d:'Delivered — Signed by MULLER',l:'Berlin, DE',e:'2026-06-27',v:'DHL API (demo)'},
+  {t:'2987654321',c:'DHL',s:'in_transit',d:'Cleared customs',l:'Brussels, BE',e:'2026-07-02',v:'DHL API (demo)'},
+  {t:'JD014600006281496400',c:'DHL',s:'exception',d:'Recipient not available',l:'Rome, IT',e:'2026-07-02',v:'DHL API (demo)'},
+  {t:'9400111899223764968690',c:'USPS',s:'delivered',d:'Delivered, In/At Mailbox',l:'Sacramento, CA',e:'2026-06-30',v:'Demo'},
+  {t:'9400111899223764968691',c:'USPS',s:'in_transit',d:'In Transit to Next Facility',l:'Kansas City, MO',e:'2026-07-03',v:'Demo'},
+  {t:'9400111899223764968692',c:'USPS',s:'out_for_del',d:'Out for Delivery',l:'Philadelphia, PA',e:'2026-07-01',v:'Demo'},
+  {t:'9400111899223764968693',c:'USPS',s:'pending',d:'Pre-Shipment Info Sent',l:'—',e:'2026-07-05',v:'Demo'},
+  {t:'9400111899223764968694',c:'USPS',s:'delivered',d:'Delivered, Front Desk',l:'Minneapolis, MN',e:'2026-06-29',v:'Demo'},
+  {t:'9400111899223764968695',c:'USPS',s:'exception',d:'Animal Interference — not delivered',l:'Nashville, TN',e:'2026-07-02',v:'Demo'},
+  {t:'9400111899223764968696',c:'USPS',s:'in_transit',d:'Arrived at USPS Regional Facility',l:'Charlotte, NC',e:'2026-07-02',v:'Demo'},
+  {t:'9400111899223764968697',c:'USPS',s:'delivered',d:'Delivered, Parcel Locker',l:'Detroit, MI',e:'2026-06-28',v:'Demo'},
+  {t:'9400111899223764968698',c:'USPS',s:'in_transit',d:'Departed USPS Regional Facility',l:'Salt Lake City, UT',e:'2026-07-03',v:'Demo'},
+  {t:'9400111899223764968699',c:'USPS',s:'pending',d:'Acceptance pending',l:'—',e:'2026-07-06',v:'Demo'},
+];
+
+// ══ Master track function ══
+async function trackOne(tracking) {
+  const carrier = detectCarrier(tracking);
+  // Live APIs
+  if (carrier==='DHL' && KEYS.DHL) return {...await callDHL(tracking), carrier};
+  if (carrier==='FEDEX' && KEYS.FEDEX_ID && KEYS.FEDEX_SECRET) return {...await callFedEx(tracking), carrier};
+  if (carrier==='UPS' && KEYS.UPS) return {...await callUPS(tracking), carrier};
+  // Demo fallback
+  await new Promise(r=>setTimeout(r,300+Math.random()*400));
+  const d = DEMOS[tracking];
+  if (d) return {...d};
+  return {carrier,status:'demo',description:'Demo — add API key in Settings to track live',location:'—',estimatedDelivery:'—',timestamp:'—',via:'Demo',events:[]};
+}
+
+// ══ Single track ══
+function demoSingle(num) { document.getElementById('single-input').value=num; trackSingle(); }
+
+document.getElementById && document.getElementById('single-input') && 
+document.getElementById('single-input').addEventListener('input',function(){
+  const c=detectCarrier(this.value.trim());
+  const hint=document.getElementById('single-hint');
+  if (!this.value.trim()){hint.textContent='';return;}
+  const routeMap={DHL:'→ DHL direct API',FEDEX:'→ FedEx direct API',UPS:'→ UPS direct API',USPS:'→ No API configured',CANADA_POST:'→ No API configured',OTHER:'→ No API configured'};
+  hint.textContent=`Detected: ${c}  ${routeMap[c]||'→ No API configured'}`;
+  hint.style.color=c==='DHL'?'#FCA5A5':c==='FEDEX'?'#C4B5FD':c==='UPS'?'#FCD34D':'var(--mute)';
+});
+
+async function trackSingle(){
+  const num=document.getElementById('single-input').value.trim();
+  if (!num) return;
+  const el=document.getElementById('single-result');
+  const carrier=detectCarrier(num);
+  el.innerHTML=`<div class="result-card"><div class="result-header"><div><div class="result-num">${num}</div><div class="result-meta">${cc(carrier)} ${badge('loading')}</div></div></div><div style="padding:28px;text-align:center;color:var(--mute);font-size:13px;">Fetching tracking data…</div></div>`;
+  try {
+    const res=await trackOne(num);
+    const evHTML=(res.events||[]).map((e,i,arr)=>`
+      <div class="tl-item">
+        <div class="tl-dot-col"><div class="tl-dot ${i===0?'latest':''}"></div>${i<arr.length-1?'<div class="tl-line"></div>':''}</div>
+        <div><div class="tl-desc">${e.desc}</div><div class="tl-meta">${[e.loc,e.time].filter(s=>s&&s!=='—').join(' · ')}</div></div>
+      </div>`).join('');
+    el.innerHTML=`
+      <div class="result-card">
+        <div class="result-header">
+          <div>
+            <div class="result-num">${num}</div>
+            <div class="result-meta">${cc(res.carrier||carrier)} ${badge(res.status)} <span style="font-size:10px;color:var(--purple);font-family:'IBM Plex Mono',monospace;">${res.via||''}</span></div>
+          </div>
+        </div>
+        <div class="result-body">
+          <div class="result-field"><label>Last event</label><p>${res.description}</p></div>
+          <div class="result-field"><label>Location</label><p>${res.location}</p></div>
+          <div class="result-field"><label>Est. delivery</label><p>${res.estimatedDelivery}</p></div>
+        </div>
+        ${evHTML?`<div class="result-timeline"><div class="tl-title">Event history</div>${evHTML}</div>`:''}
+      </div>`;
+    saveToAll([{tracking:num,carrier:res.carrier||carrier,result:res,error:null}]);
+  } catch(err) {
+    el.innerHTML=`<div class="result-card"><div class="result-header"><div><div class="result-num">${num}</div><div class="result-meta">${cc(carrier)} ${badge('exception')}</div></div></div><div style="padding:16px 20px;color:#F87171;font-size:13px;">⚠ ${err.message}</div></div>`;
+    sendAlert(`Tracking error for ${num}: ${err.message}`);
+  }
+}
+
+// ══ Bulk ══
+document.getElementById('bulk-input').addEventListener('input',function(){
+  const n=this.value.split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean).length;
+  document.getElementById('bulk-count').textContent=n?`${n} shipment${n>1?'s':''} detected`:'';
+});
+
+function clearBulk(){
+  document.getElementById('bulk-input').value='';
+  document.getElementById('bulk-results').style.display='none';
+  document.getElementById('bulk-count').textContent='';
+  bulkResults=[];
+}
+
+function loadDemo(){
+  showPage('bulk');
+  document.getElementById('bulk-input').value=DEMO_BULK.map(x=>x.t).join('\n');
+  document.getElementById('bulk-count').textContent='40 shipments detected';
+  bulkResults=DEMO_BULK.map(x=>({tracking:x.t,carrier:x.c,loading:false,error:null,result:{status:x.s,description:x.d,location:x.l,estimatedDelivery:x.e,timestamp:'2026-07-01',via:x.v}}));
+  document.getElementById('bulk-results').style.display='block';
+  renderBulkTable(); renderBulkStats(); updateDash();
+}
+
+function renderBulkRow(r){
+  const carrier=r.carrier||detectCarrier(r.tracking);
+  return `<div class="tbl-row">
+    <div class="tbl-cell mono" title="${r.tracking}">${r.tracking.length>18?r.tracking.slice(0,16)+'…':r.tracking}</div>
+    <div class="tbl-cell">${cc(carrier)}</div>
+    <div class="tbl-cell">${r.loading?badge('loading'):r.error?badge('exception'):badge(r.result?.status||'unknown')}</div>
+    <div class="tbl-cell" style="font-size:11.5px;">${r.error||r.result?.description||'—'}</div>
+    <div class="tbl-cell" style="font-size:11.5px;">${r.result?.location||'—'}</div>
+    <div class="tbl-cell mono" style="font-size:11px;">${r.result?.estimatedDelivery||'—'}</div>
+  </div>`;
+}
+
+function renderBulkTable(){ document.getElementById('bulk-tbody').innerHTML=bulkResults.map(renderBulkRow).join(''); }
+
+function renderBulkStats(){
+  const del=bulkResults.filter(r=>r.result?.status==='delivered').length;
+  const tr=bulkResults.filter(r=>['in_transit','out_for_del'].includes(r.result?.status)).length;
+  const iss=bulkResults.filter(r=>r.result?.status==='exception'||r.error).length;
+  const pen=bulkResults.filter(r=>['pending','unknown','demo'].includes(r.result?.status)).length;
+  document.getElementById('bulk-stats').innerHTML=`
+    <div class="stat-box"><div class="stat-num" style="color:var(--snow);">${bulkResults.length}</div><div class="stat-lbl">Total</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:#4ADE80;">${del}</div><div class="stat-lbl">Delivered</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:var(--cyan);">${tr}</div><div class="stat-lbl">In transit</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:#F87171;">${iss}</div><div class="stat-lbl">Issues</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:var(--mute);">${pen}</div><div class="stat-lbl">Pending</div></div>`;
+}
+
+async function trackBulk(){
+  const raw=document.getElementById('bulk-input').value;
+  const nums=raw.split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);
+  if (!nums.length) return;
+  bulkResults=nums.map(n=>({tracking:n,carrier:detectCarrier(n),loading:true,result:null,error:null}));
+  document.getElementById('bulk-results').style.display='block';
+  document.getElementById('bulk-pw').style.display='block';
+  document.getElementById('bulk-btn').disabled=true;
+  renderBulkTable();
+  for (let i=0;i<bulkResults.length;i++){
+    try{ bulkResults[i].result=await trackOne(bulkResults[i].tracking); bulkResults[i].loading=false; }
+    catch(e){ bulkResults[i].error=e.message; bulkResults[i].loading=false; }
+    document.getElementById('bulk-pf').style.width=Math.round(((i+1)/bulkResults.length)*100)+'%';
+    renderBulkTable(); renderBulkStats();
+    await new Promise(r=>setTimeout(r,200));
+  }
+  document.getElementById('bulk-pw').style.display='none';
+  document.getElementById('bulk-btn').disabled=false;
+  saveToAll(bulkResults); updateDash();
+  const exc=bulkResults.filter(r=>r.result?.status==='exception'||r.error);
+  if (exc.length) sendAlert(`Bulk complete — ${exc.length} shipment(s) need attention: ${exc.map(r=>r.tracking).join(', ')}`);
+}
+
+function exportBulk(){
+  dlExcel(bulkResults.map(r=>({
+    'Tracking #':r.tracking,
+    'Carrier':(r.carrier||'OTHER').replace('_',' '),
+    'Tracked Via':r.result?.via||'—',
+    'Status':r.error?'Error':(SM[r.result?.status]?.label||'Unknown'),
+    'Last Event':r.result?.description||r.error||'—',
+    'Location':r.result?.location||'—',
+    'Est. Delivery':r.result?.estimatedDelivery||'—',
+    'Last Update':r.result?.timestamp||'—',
+  })),'bulk-tracking-results.xlsx');
+}
+
+// ══ Excel upload ══
+function handleDrop(e){ e.preventDefault(); document.getElementById('upload-zone').classList.remove('drag'); processFile(e.dataTransfer.files[0]); }
+function handleFile(e){ processFile(e.target.files[0]); }
+
+function processFile(file){
+  if (!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const wb=XLSX.read(ev.target.result,{type:'binary'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const raw=XLSX.utils.sheet_to_json(ws,{header:1});
+    const hdrs=(raw[0]||[]).map(h=>String(h||'').toLowerCase());
+    const tc=hdrs.findIndex(h=>h.includes('track')||h.includes('number')||h.includes('shipment')||h.includes('awb'));
+    const cc2=hdrs.findIndex(h=>h.includes('carrier')||h.includes('courier'));
+    uploadedRows=raw.slice(1).reduce((acc,r)=>{
+      const t=String(r[tc>=0?tc:0]||'').trim();
+      if (!t) return acc;
+      const c=cc2>=0?String(r[cc2]||'').toUpperCase().replace(/\s+/g,'_').trim():null;
+      acc.push({tracking:t,carrier:c||detectCarrier(t),result:null,error:null,loading:false});
+      return acc;
+    },[]);
+    document.getElementById('upload-label').textContent=file.name;
+    document.getElementById('file-name').textContent='📄 '+file.name;
+    document.getElementById('file-rows').textContent=uploadedRows.length+' shipments detected';
+    document.getElementById('file-preview').style.display='block';
+    renderExcelTable();
+  };
+  reader.readAsBinaryString(file);
+}
+
+function renderExcelTable(){
+  document.getElementById('excel-tbody').innerHTML=uploadedRows.map(r=>`
+    <div class="tbl-row">
+      <div class="tbl-cell mono">${r.tracking.length>18?r.tracking.slice(0,16)+'…':r.tracking}</div>
+      <div class="tbl-cell">${cc(r.carrier||detectCarrier(r.tracking))}</div>
+      <div class="tbl-cell">${r.loading?badge('loading'):r.error?badge('exception'):r.result?badge(r.result.status):'<span style="color:var(--wire);font-size:12px;">—</span>'}</div>
+      <div class="tbl-cell" style="font-size:11.5px;">${r.result?.description||r.error||'—'}</div>
+      <div class="tbl-cell" style="font-size:11.5px;">${r.result?.location||'—'}</div>
+      <div class="tbl-cell mono" style="font-size:11px;">${r.result?.estimatedDelivery||'—'}</div>
+    </div>`).join('');
+}
+
+async function processExcel(){
+  const btn=document.getElementById('process-btn');
+  btn.disabled=true; btn.textContent='Tracking…';
+  document.getElementById('excel-pw').style.display='block';
+  for (let i=0;i<uploadedRows.length;i++){
+    uploadedRows[i].loading=true; renderExcelTable();
+    try{ uploadedRows[i].result=await trackOne(uploadedRows[i].tracking); uploadedRows[i].loading=false; }
+    catch(e){ uploadedRows[i].error=e.message; uploadedRows[i].loading=false; }
+    document.getElementById('excel-pf').style.width=Math.round(((i+1)/uploadedRows.length)*100)+'%';
+    renderExcelTable();
+    await new Promise(r=>setTimeout(r,200));
+  }
+  document.getElementById('excel-pw').style.display='none';
+  btn.disabled=false; btn.textContent='⬇ Download Results'; btn.onclick=dlExcelResults;
+  saveToAll(uploadedRows); updateDash();
+  dlExcelResults();
+}
+
+function dlExcelResults(){
+  dlExcel(uploadedRows.map(r=>({
+    'Tracking #':r.tracking,
+    'Carrier':(r.carrier||'OTHER').replace('_',' '),
+    'Tracked Via':r.result?.via||'—',
+    'Status':r.error?'Error':(SM[r.result?.status]?.label||'Unknown'),
+    'Last Event':r.result?.description||r.error||'—',
+    'Location':r.result?.location||'—',
+    'Est. Delivery':r.result?.estimatedDelivery||'—',
+    'Last Update':r.result?.timestamp||'—',
+  })),'tracking-results.xlsx');
+}
+
+function resetUpload(){
+  uploadedRows=[];
+  document.getElementById('file-preview').style.display='none';
+  document.getElementById('file-input').value='';
+  document.getElementById('upload-label').textContent='Drop your Excel file here, or click to browse';
+  const btn=document.getElementById('process-btn');
+  btn.textContent='▶ Track & Download'; btn.onclick=processExcel; btn.disabled=false;
+}
+
+function downloadTemplate(){
+  const ws=XLSX.utils.aoa_to_sheet([
+    ['Tracking Number','Carrier (optional)','Reference / Order Number','Incoterms (optional)'],
+    ['JD014600006281496284','DHL','ORD-001','CIP'],
+    ['794600761408','FEDEX','ORD-002','DAP'],
+    ['1Z999AA10123456784','UPS','ORD-003','FOB'],
+  ]);
+  ws['!cols']=[{wch:28},{wch:20},{wch:22},{wch:16}];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Shipments');
+  XLSX.writeFile(wb,'shiptrack-template.xlsx');
+}
+
+// ══ Dashboard ══
+function saveToAll(rows){
+  rows.forEach(r=>{ if (r.result||r.error) allResults.unshift(r); });
+  allResults=allResults.slice(0,500);
+}
+
+function updateDash(){
+  if (!allResults.length) return;
+  const del=allResults.filter(r=>r.result?.status==='delivered').length;
+  const tr=allResults.filter(r=>['in_transit','out_for_del'].includes(r.result?.status)).length;
+  const iss=allResults.filter(r=>r.result?.status==='exception'||r.error).length;
+  document.getElementById('d-total').textContent=allResults.length;
+  document.getElementById('d-delivered').textContent=del;
+  document.getElementById('d-transit').textContent=tr;
+  document.getElementById('d-issues').textContent=iss;
+  document.getElementById('dash-subtitle').textContent=`Last updated — ${allResults.length} shipments in memory`;
+  const byCar=allResults.reduce((a,r)=>{const c=r.carrier||'OTHER';a[c]=(a[c]||0)+1;return a;},{});
+  document.getElementById('cs-dhl').textContent=byCar.DHL||0;
+  document.getElementById('cs-fedex').textContent=byCar.FEDEX||0;
+  document.getElementById('cs-ups').textContent=byCar.UPS||0;
+  document.getElementById('cs-other').textContent=allResults.length-(byCar.DHL||0)-(byCar.FEDEX||0)-(byCar.UPS||0);
+  const excRows=allResults.filter(r=>r.result?.status==='exception'||r.error).slice(0,5);
+  document.getElementById('dash-exceptions').innerHTML=excRows.length
+    ?excRows.map(r=>`<div class="ex-row"><div class="ex-num">${r.tracking.slice(0,16)}${r.tracking.length>16?'…':''}</div><div class="ex-desc">${r.result?.description||r.error||'—'}</div><div>${cc(r.carrier||'OTHER')}</div></div>`).join('')
+    :'<p style="color:var(--mute);font-size:12px;">No exceptions ✓</p>';
+  const recent=allResults.slice(0,8);
+  document.getElementById('dash-recent').innerHTML=`
+    <div class="tbl-wrap">
+      <div class="tbl-head"><span>Tracking #</span><span>Carrier</span><span>Status</span><span>Last event</span><span>Location</span><span>Est. delivery</span></div>
+      <div class="tbl-body">${recent.map(r=>`
+        <div class="tbl-row">
+          <div class="tbl-cell mono">${r.tracking.length>18?r.tracking.slice(0,16)+'…':r.tracking}</div>
+          <div class="tbl-cell">${cc(r.carrier||'OTHER')}</div>
+          <div class="tbl-cell">${badge(r.error?'exception':r.result?.status||'unknown')}</div>
+          <div class="tbl-cell" style="font-size:11.5px;">${r.result?.description||r.error||'—'}</div>
+          <div class="tbl-cell" style="font-size:11.5px;">${r.result?.location||'—'}</div>
+          <div class="tbl-cell mono" style="font-size:11px;">${r.result?.estimatedDelivery||'—'}</div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+// ══ EmailJS ══
+function sendAlert(msg){
+  if (!KEYS.EJS_PUB||!KEYS.EJS_SVC||!KEYS.EJS_TPL) return;
+  fetch('https://api.emailjs.com/api/v1.0/email/send',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({service_id:KEYS.EJS_SVC,template_id:KEYS.EJS_TPL,user_id:KEYS.EJS_PUB,template_params:{message:msg,timestamp:new Date().toISOString()}})
+  }).catch(()=>{});
+}
+
+// ══ Excel export ══
+function dlExcel(data,filename){
+  const ws=XLSX.utils.json_to_sheet(data);
+  ws['!cols']=[22,14,20,40,22,14,14].map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Tracking Results');
+  XLSX.writeFile(wb,filename);
+}
+</script>
+</body>
+</html>
